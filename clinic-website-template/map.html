@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Disease Spread Prediction - Ernakulam District</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+        .risk-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+        }
+        .risk-btn {
+            display: block;
+            margin: 5px 0;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        .high-risk-btn {
+            background-color: #ff4444;
+            color: white;
+        }
+        .medium-risk-btn {
+            background-color: #ffbb33;
+            color: black;
+        }
+        .low-risk-btn {
+            background-color: #00C851;
+            color: white;
+        }
+        .all-risk-btn {
+            background-color: #4285F4;
+            color: white;
+        }
+        .active {
+            transform: scale(1.05);
+            box-shadow: 0 0 8px rgba(0,0,0,0.3);
+        }
+        .info {
+            padding: 6px 8px;
+            font: 14px/16px Arial, Helvetica, sans-serif;
+            background: white;
+            background: rgba(255,255,255,0.8);
+            box-shadow: 0 0 15px rgba(0,0,0,0.2);
+            border-radius: 5px;
+        }
+        .info h4 {
+            margin: 0 0 5px;
+            color: #777;
+        }
+        .legend {
+            line-height: 18px;
+            color: #555;
+        }
+        .legend i {
+            width: 18px;
+            height: 18px;
+            float: left;
+            margin-right: 8px;
+            opacity: 0.7;
+        }
+        .risk-count {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 1000;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="risk-controls">
+        <button class="risk-btn all-risk-btn active" onclick="showAllMarkers()">All Risks</button>
+        <button class="risk-btn high-risk-btn" onclick="filterMarkers('High Risk')">High Risk</button>
+        <button class="risk-btn medium-risk-btn" onclick="filterMarkers('Medium Risk')">Medium Risk</button>
+        <button class="risk-btn low-risk-btn" onclick="filterMarkers('Low Risk')">Low Risk</button>
+    </div>
+    <div class="risk-count" id="riskCounter"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <!-- jQuery for AJAX requests -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    
+    <script>
+        // Initialize the map centered on Ernakulam district
+        var map = L.map('map').setView([10.0168, 76.3419], 11);
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+        
+        // Create layer groups for different risk levels
+        var highRiskLayer = L.layerGroup();
+        var mediumRiskLayer = L.layerGroup();
+        var lowRiskLayer = L.layerGroup();
+        
+        // Add all layers to map initially
+        highRiskLayer.addTo(map);
+        mediumRiskLayer.addTo(map);
+        lowRiskLayer.addTo(map);
+        
+        // Store all markers for filtering
+        var allMarkers = [];
+        var riskCounts = { high: 0, medium: 0, low: 0 };
+        
+        // Function to get color based on risk level
+        function getRiskColor(risk) {
+            return risk === 'High Risk' ? '#ff0000' :
+                   risk === 'Medium Risk' ? '#ffcc00' : '#00aa00';
+        }
+        
+        // Function to update risk counter display
+        function updateRiskCounter() {
+            document.getElementById('riskCounter').innerHTML = `
+                High Risk: ${riskCounts.high} | 
+                Medium Risk: ${riskCounts.medium} | 
+                Low Risk: ${riskCounts.low}
+            `;
+        }
+        
+        // Function to fetch disease data from backend
+        function fetchDiseaseData() {
+            // Using your provided JSON data
+            var response = {
+                "reports": [
+                    {
+                        "destination": "Avoli",
+                        "disease": "Dengue",
+                        "duration": 7,
+                        "reported_at": "2025-03-29T11:24:53.252192",
+                        "source": "Kizhakkambalam",
+                        "status": "Medium Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Dengue",
+                        "duration": 9,
+                        "reported_at": "2025-03-29T08:40:19.153505",
+                        "source": "Kizhakkambalam",
+                        "status": "High Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Chikungunya",
+                        "duration": 6,
+                        "reported_at": "2025-03-28T22:28:37.430488",
+                        "source": "Kizhakkambalam",
+                        "status": "Medium Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Malaria",
+                        "duration": 6,
+                        "reported_at": "2025-03-28T20:06:54.458865",
+                        "source": "Kizhakkambalam",
+                        "status": "Medium Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Malaria",
+                        "duration": 9,
+                        "reported_at": "2025-03-28T20:04:34.198242",
+                        "source": "Kizhakkambalam",
+                        "status": "High Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Malaria",
+                        "duration": 5,
+                        "reported_at": "2025-03-28T18:58:26.704440",
+                        "source": "Kizhakkambalam",
+                        "status": "Medium Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Malaria",
+                        "duration": 5,
+                        "reported_at": "2025-03-28T18:55:38.569041",
+                        "source": "Kizhakkambalam",
+                        "status": "Medium Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Dengue",
+                        "duration": 5,
+                        "reported_at": "2025-03-28T18:48:42.551496",
+                        "source": "Kizhakkambalam",
+                        "status": "Medium Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Malaria",
+                        "duration": 10,
+                        "reported_at": "2025-03-28T18:42:19.125302",
+                        "source": "Kizhakkambalam",
+                        "status": "High Risk"
+                    },
+                    {
+                        "destination": "Avoli",
+                        "disease": "Malaria",
+                        "duration": 10,
+                        "reported_at": "2025-03-28T18:33:00.333483",
+                        "source": "Kizhakkambalam",
+                        "status": "High Risk"
+                    }
+                ],
+                "success": true
+            };
+
+            // Reset counters
+            riskCounts = { high: 0, medium: 0, low: 0 };
+            
+            if (response.success) {
+                // Clear existing markers
+                highRiskLayer.clearLayers();
+                mediumRiskLayer.clearLayers();
+                lowRiskLayer.clearLayers();
+                allMarkers = [];
+                
+                // Process each report
+                response.reports.forEach(function(report) {
+                    // Find coordinates for destination panchayat
+                    var panchayatName = report.destination;
+                    var coordinates = findPanchayatCoordinates(panchayatName);
+                    
+                    if (coordinates) {
+                        // Update risk counters
+                        if (report.status === 'High Risk') riskCounts.high++;
+                        else if (report.status === 'Medium Risk') riskCounts.medium++;
+                        
+                        var marker = L.circleMarker([coordinates.latitude, coordinates.longitude], {
+                            radius: 12,  // Larger for better visibility
+                            fillColor: getRiskColor(report.status),
+                            color: "#000",
+                            weight: 1,
+                            opacity: 1,
+                            fillOpacity: 0.8
+                        });
+                        
+                        // Bind popup with report details
+                        marker.bindPopup(`
+                            <div style="min-width: 200px">
+                                <h3 style="color:${getRiskColor(report.status)}; margin-top:0">${report.disease}</h3>
+                                <p><b>Source:</b> ${report.source}</p>
+                                <p><b>Destination:</b> ${report.destination}</p>
+                                <p><b>Duration:</b> ${report.duration} days</p>
+                                <p><b>Reported:</b> ${new Date(report.reported_at).toLocaleString()}</p>
+                                <div style="background:${getRiskColor(report.status)}; color:white; padding:5px; text-align:center; border-radius:3px">
+                                    ${report.status}
+                                </div>
+                            </div>
+                        `);
+                        
+                        // Add to appropriate layer
+                        if (report.status === 'High Risk') {
+                            marker.addTo(highRiskLayer);
+                            // Add pulsing effect to high risk markers
+                            setInterval(function() {
+                                marker.setStyle({
+                                    fillOpacity: 0.3 + Math.random() * 0.5
+                                });
+                            }, 500);
+                        } else if (report.status === 'Medium Risk') {
+                            marker.addTo(mediumRiskLayer);
+                        }
+                        
+                        // Store marker for filtering
+                        allMarkers.push({
+                            marker: marker,
+                            risk: report.status
+                        });
+                    }
+                });
+                
+                // Update counter display
+                updateRiskCounter();
+                
+                // Add legend
+                addLegend();
+                
+                // Zoom to show all markers
+                if (allMarkers.length > 0) {
+                    var group = L.featureGroup(allMarkers.map(item => item.marker));
+                    map.fitBounds(group.getBounds().pad(0.2));
+                }
+            }
+        }
+        
+        // Function to find panchayat coordinates
+        function findPanchayatCoordinates(panchayatName) {
+            var panchayatCoordinates = {
+                "Angamaly": { latitude: 10.1960, longitude: 76.3860 },
+                "Asamannoor": { latitude: 10.1873, longitude: 76.4487 },
+                "Avoli": { latitude: 10.0575, longitude: 76.5214 },
+                "Ayavana": { latitude: 10.0244, longitude: 76.5722 },
+                "Chellanam": { latitude: 9.8341, longitude: 76.2851 },
+                "Chendamangalam": { latitude: 10.1355, longitude: 76.2051 },
+                "Chengamanad": { latitude: 10.1623, longitude: 76.3387 },
+                "Cheranalloor": { latitude: 10.0736, longitude: 76.2874 },
+                "Chottanikkara": { latitude: 9.9486, longitude: 76.3935 },
+                "Edakkattuvayal": { latitude: 9.9837, longitude: 76.4023 },
+                "Edathala": { latitude: 10.0736, longitude: 76.3581 },
+                "Edavanakkad": { latitude: 10.0736, longitude: 76.2427 },
+                "Eloor": { latitude: 10.0583, longitude: 76.2827 },
+                "Kadamakudy": { latitude: 10.0736, longitude: 76.2427 },
+                "Kadungalloor": { latitude: 10.1082, longitude: 76.3209 },
+                "Karumalloor": { latitude: 10.1082, longitude: 76.3581 },
+                "Kottuvally": { latitude: 10.1082, longitude: 76.2427 },
+                "Kumbalam": { latitude: 9.9119, longitude: 76.3116 },
+                "Kunnathunad": { latitude: 10.1082, longitude: 76.4023 },
+                "Manjalloor": { latitude: 10.1082, longitude: 76.4395 }
+            };
+            
+            var normalizedPanchayatName = panchayatName.trim().toLowerCase();
+            for (var name in panchayatCoordinates) {
+                if (name.toLowerCase() === normalizedPanchayatName) {
+                    return panchayatCoordinates[name];
+                }
+            }
+            
+            console.warn('Coordinates not found for panchayat:', panchayatName);
+            return null;
+        }
+        
+        // Enhanced filter function with zoom effects
+        function filterMarkers(riskLevel) {
+            // Update button states
+            $('.risk-btn').removeClass('active');
+            $(`.${riskLevel.toLowerCase().replace(' ', '-')}-btn`).addClass('active');
+            
+            // Hide all markers first
+            highRiskLayer.clearLayers();
+            mediumRiskLayer.clearLayers();
+            lowRiskLayer.clearLayers();
+            
+            // Determine which layer to show
+            let targetLayer;
+            let zoomLevel = 11;
+            
+            switch(riskLevel) {
+                case 'High Risk':
+                    targetLayer = highRiskLayer;
+                    zoomLevel = 13;
+                    break;
+                case 'Medium Risk':
+                    targetLayer = mediumRiskLayer;
+                    zoomLevel = 12;
+                    break;
+                case 'Low Risk':
+                    targetLayer = lowRiskLayer;
+                    zoomLevel = 11;
+                    break;
+                default:
+                    showAllMarkers();
+                    return;
+            }
+            
+            // Add markers to target layer
+            allMarkers.forEach(item => {
+                if (item.risk === riskLevel) {
+                    item.marker.addTo(targetLayer);
+                }
+            });
+            
+            // Zoom to show all markers of selected risk level
+            const filteredMarkers = allMarkers
+                .filter(item => item.risk === riskLevel)
+                .map(item => item.marker);
+            
+            if (filteredMarkers.length > 0) {
+                const group = L.featureGroup(filteredMarkers);
+                map.flyToBounds(group.getBounds(), {
+                    padding: [50, 50],
+                    maxZoom: zoomLevel,
+                    duration: 1
+                });
+            }
+        }
+        
+        // Fixed showAllMarkers function
+        function showAllMarkers() {
+            // Update button states
+            $('.risk-btn').removeClass('active');
+            $('.all-risk-btn').addClass('active');
+            
+            // Clear all layers first
+            highRiskLayer.clearLayers();
+            mediumRiskLayer.clearLayers();
+            lowRiskLayer.clearLayers();
+            
+            // Add all markers back to their respective layers
+            allMarkers.forEach(item => {
+                if (item.risk === 'High Risk') {
+                    item.marker.addTo(highRiskLayer);
+                } else if (item.risk === 'Medium Risk') {
+                    item.marker.addTo(mediumRiskLayer);
+                }
+            });
+            
+            // Ensure all layers are added to map
+            highRiskLayer.addTo(map);
+            mediumRiskLayer.addTo(map);
+            lowRiskLayer.addTo(map);
+            
+            // Zoom out to show all
+            if (allMarkers.length > 0) {
+                const group = L.featureGroup(allMarkers.map(item => item.marker));
+                map.flyToBounds(group.getBounds(), {
+                    padding: [50, 50],
+                    maxZoom: 11,
+                    duration: 1
+                });
+            }
+        }
+        
+        // Function to add legend
+        function addLegend() {
+            var legend = L.control({position: 'bottomright'});
+            
+            legend.onAdd = function (map) {
+                var div = L.DomUtil.create('div', 'info legend'),
+                    grades = ['High Risk', 'Medium Risk', 'Low Risk'],
+                    colors = ['#ff0000', '#ffcc00', '#00aa00'];
+                
+                div.innerHTML = '<h4>Risk Level</h4>';
+                
+                for (var i = 0; i < grades.length; i++) {
+                    div.innerHTML +=
+                        '<i style="background:' + colors[i] + '"></i> ' +
+                        grades[i] + '<br>';
+                }
+                
+                return div;
+            };
+            
+            legend.addTo(map);
+        }
+        
+        // Fetch disease data when page loads
+        $(document).ready(function() {
+            fetchDiseaseData();
+        });
+    </script>
+</body>
+</html>
