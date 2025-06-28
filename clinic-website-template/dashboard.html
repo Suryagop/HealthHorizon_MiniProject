@@ -770,15 +770,7 @@
             }
         }
 
-        // Add a test button in the form
-        document.getElementById('diseaseReportForm').innerHTML += `
-            <div class="form-actions" style="margin-top: 10px;">
-                <button type="button" class="btn-primary" onclick="testBackendConnection()">
-                    <i class="fas fa-plug"></i> Test Connection
-                </button>
-            </div>
-        `;
-
+       
         document.addEventListener('DOMContentLoaded', function() {
             const reportDiseaseLink = document.getElementById('reportDiseaseLink');
             const historyLink = document.getElementById('historyLink');

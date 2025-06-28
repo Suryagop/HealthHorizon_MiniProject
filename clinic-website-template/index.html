@@ -627,7 +627,7 @@
                 <a href="contact.html" class="nav-item nav-link">Contact</a>
             </div>
             
-            <a href="dashboard.html" class="btn btn-primary rounded-0 py-4 px-lg-5 d-none d-lg-block">
+            <a href="dashboard.html" id="reportDiseaseBtn" class="btn btn-primary rounded-0 py-4 px-lg-5 d-none d-lg-block">
                 Report Disease <i class="fa fa-arrow-right ms-3"></i>
             </a>
             </div>
@@ -985,11 +985,20 @@
     <!-- Template Javascript -->
     <script src="js/main.js"></script>
 
-
-    
-
-
-    
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var btn = document.getElementById('reportDiseaseBtn');
+        if (btn) {
+            btn.addEventListener('click', function(e) {
+                if (!localStorage.getItem('loggedIn')) {
+                    e.preventDefault();
+                    window.location.href = 'auth.html';
+                }
+                // else, allow default to dashboard.html
+            });
+        }
+    });
+    </script>
 </body>
 
 </html>

@@ -371,7 +371,9 @@
                         alert('Registration failed: ' + data.error);
                     } else {
                         alert('Registration successful!');
-                        window.location.href = 'index.html';
+                        localStorage.setItem('loggedIn', 'true');
+                        localStorage.setItem('user', JSON.stringify(data.user || formData));
+                        window.location.href = 'dashboard.html';
                     }
                 } catch (error) {
                     console.error('Registration error:', error);
@@ -399,8 +401,9 @@
 
                     const data = await response.json();
                     if (data.success) {
+                        localStorage.setItem('loggedIn', 'true');
                         localStorage.setItem('user', JSON.stringify(data.user));
-                        window.location.href = 'index.html';
+                        window.location.href = 'dashboard.html';
                     } else {
                         alert('Login failed: ' + (data.error || 'Invalid credentials'));
                     }
@@ -415,5 +418,5 @@
 </html>
 
 
-    
+
 
